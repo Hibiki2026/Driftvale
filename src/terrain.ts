@@ -1,4 +1,5 @@
 import {B} from './blocks.js';
+export const DEFAULT_SEED='driftvale-plains-5261';
 export const SIZE=16,HEIGHT=64,SEA=21;export const idx=(x:number,y:number,z:number)=>x+16*(z+16*y);export const div=(n:number)=>Math.floor(n/16);export const mod=(n:number)=>((n%16)+16)%16;export const key=(x:number,z:number)=>`${x},${z}`;
 export function hash(x:number,y:number,z:number,s:number){let n=Math.imul(x,374761393)^Math.imul(y,668265263)^Math.imul(z,1274126177)^s;n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;}
 export function seedHash(s:string){let n=2166136261;for(const c of s)n=Math.imul(n^c.charCodeAt(0),16777619);return n|0;}
