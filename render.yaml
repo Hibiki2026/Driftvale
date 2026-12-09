@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: driftvale
+    runtime: static
+    branch: main
+    buildCommand: npm install --no-audit --no-fund && npm test && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: NODE_VERSION
+        value: '22.16.0'
