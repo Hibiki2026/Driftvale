@@ -14,7 +14,7 @@ export class Input {
   primary=new PressGesture();mineButton=new PressGesture();
   active=()=>false;onAction=(s:string)=>{};
   constructor(public canvas:HTMLCanvasElement){
-    const prevent=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyC','KeyF','KeyG','KeyE','KeyP','Escape','ShiftLeft','ShiftRight'];
+    const prevent=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyC','KeyF','KeyG','KeyR','KeyE','KeyP','Escape','ShiftLeft','ShiftRight'];
     const code=(e:KeyboardEvent)=>e.code||(/^[a-z]$/i.test(e.key)?'Key'+e.key.toUpperCase():/^[1-9]$/.test(e.key)?'Digit'+e.key:e.key===' '?'Space':e.key);
     const editable=(t:EventTarget|null)=>t instanceof Element&&!!t.closest('input,textarea,select,[contenteditable="true"]');
     window.addEventListener('keydown',e=>{if(editable(e.target))return;const c=code(e);if(this.active()||['Escape','KeyE','KeyP'].includes(c)){if(prevent.includes(c)||/^Digit[1-9]$/.test(c))e.preventDefault();this.keys.add(c);if(!e.repeat)this.onAction(c);}});
@@ -54,7 +54,8 @@ export class Input {
     document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach(b=>this.hold(b,b.dataset.key!));
     this.hold(document.getElementById('jump')!,'Space');
     this.hold(document.getElementById('down')!,'KeyC');
-    this.hold(document.getElementById('place')!,'KeyG','place');
+    this.placeControl(document.getElementById('place')!);
+    document.getElementById('useBtn')!.addEventListener('click',()=>{if(this.active())this.onAction('use');});
     const mine=document.getElementById('mine')!;this.noNativeTouch(mine);
     mine.addEventListener('pointerdown',e=>{if(!this.active()||e.button!==0)return;e.preventDefault();if(this.mineButton.begin(e.pointerId,e.clientX,e.clientY,performance.now()))try{mine.setPointerCapture(e.pointerId);}catch{}});
     const finishButton=(e:PointerEvent,cancel=false)=>{if(e.pointerId!==this.mineButton.pointer)return;const tap=this.mineButton.end(performance.now(),cancel);if(this.active()){if(tap)this.onAction('attack');this.onAction('stopMine');}};
@@ -63,6 +64,20 @@ export class Input {
     mine.addEventListener('lostpointercapture',e=>finishButton(e as PointerEvent,true));
     mine.addEventListener('click',e=>{if(e.detail===0&&this.active())this.onAction('attack');});
     document.getElementById('invBtn')!.addEventListener('click',()=>this.onAction('KeyE'));
+  }
+  placeControl(el:HTMLElement){
+    let pointer=-1,touch=-1,last=-Infinity;
+    const begin=()=>{if(!this.active()||this.keys.has('TouchPlace'))return;this.keys.add('TouchPlace');last=performance.now();this.onAction('place');};
+    const end=()=>{pointer=-1;touch=-1;this.keys.delete('TouchPlace');};
+    el.addEventListener('pointerdown',e=>{if(!this.active()||e.button!==0)return;e.preventDefault();pointer=e.pointerId;begin();try{el.setPointerCapture(e.pointerId);}catch{}});
+    const release=(e:PointerEvent)=>{if(e.pointerId===pointer)end();};
+    window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);el.addEventListener('lostpointercapture',release);
+    el.addEventListener('touchstart',e=>{if(!this.active())return;e.preventDefault();if(touch<0&&e.changedTouches.length){touch=e.changedTouches[0].identifier;begin();}},{passive:false});
+    const touchEnd=(e:TouchEvent)=>{for(let i=0;i<e.changedTouches.length;i++)if(e.changedTouches[i].identifier===touch){if(e.cancelable)e.preventDefault();end();break;}};
+    el.addEventListener('touchend',touchEnd,{passive:false});el.addEventListener('touchcancel',touchEnd,{passive:false});
+    el.addEventListener('contextmenu',e=>e.preventDefault());
+    el.addEventListener('click',()=>{if(this.active()&&performance.now()-last>400){last=performance.now();this.onAction('place');}});
+    window.addEventListener('blur',end);document.addEventListener('visibilitychange',()=>{if(document.hidden)end();});
   }
   noNativeTouch(el:HTMLElement){const prevent=(e:Event)=>{if(this.active()&&e.cancelable)e.preventDefault();};el.addEventListener('touchstart',prevent,{passive:false});el.addEventListener('touchmove',prevent,{passive:false});el.addEventListener('contextmenu',prevent);}
   hold(el:HTMLElement,key:string,action?:string){
