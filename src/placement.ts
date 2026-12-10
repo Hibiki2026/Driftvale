@@ -50,3 +50,11 @@ export function placementOutline(){
   for(const x of [a,b])for(const y of [a,b])parts.push({x,y,z:a,w,h:w,d:1.042,id:PREVIEW_TILE});
   const mesh=boxMesh(parts);mesh.light.fill(1.5);return mesh;
 }
+
+// Match the renderer's vertical 60-degree FOV and aspect ratio for direct touch targeting.
+export function screenRay(yaw:number,pitch:number,nx:number,ny:number,aspect:number):Vec{
+  const sy=Math.sin(yaw),cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch),scale=Math.tan(Math.PI/6);
+  const h=nx*scale*aspect,v=ny*scale;
+  const d:Vec=[sy*cp+cy*h-sy*sp*v,sp+cp*v,-cy*cp+sy*h+cy*sp*v];
+  const len=Math.hypot(...d);return [d[0]/len,d[1]/len,d[2]/len];
+}

@@ -18,7 +18,8 @@
   "devDependencies": {
     "@types/three": "0.180.0",
     "typescript": "5.9.3",
-    "vite": "7.2.2"
+    "vite": "7.2.2",
+    "fake-indexeddb": "6.0.0"
   },
   "engines": {
     "node": "22.x"

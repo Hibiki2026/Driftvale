@@ -11,8 +11,8 @@ export class PressGesture {
 
 export class Input {
   keys=new Set<string>();lookX=0;lookY=0;locked=false;lastX=0;lastY=0;
-  primary=new PressGesture();mineButton=new PressGesture();
-  active=()=>false;onAction=(s:string)=>{};
+  primary=new PressGesture();mineButton=new PressGesture();primaryTouch=false;
+  active=()=>false;onAction=(s:string)=>{};onTap=(x:number,y:number)=>{};
   constructor(public canvas:HTMLCanvasElement){
     const prevent=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyC','KeyF','KeyG','KeyR','KeyE','KeyP','Escape','ShiftLeft','ShiftRight'];
     const code=(e:KeyboardEvent)=>e.code||(/^[a-z]$/i.test(e.key)?'Key'+e.key.toUpperCase():/^[1-9]$/.test(e.key)?'Digit'+e.key:e.key===' '?'Space':e.key);
@@ -28,7 +28,7 @@ export class Input {
       if(e.pointerType!=='touch')canvas.focus({preventScroll:true});
       if(e.button===2){this.onAction('place');return;}
       if(e.button!==0||!this.primary.begin(e.pointerId,e.clientX,e.clientY,performance.now()))return;
-      this.lastX=e.clientX;this.lastY=e.clientY;
+      this.primaryTouch=e.pointerType==='touch'||e.pointerType==='pen';this.lastX=e.clientX;this.lastY=e.clientY;
       try{canvas.setPointerCapture(e.pointerId);}catch{}
     });
     canvas.addEventListener('pointermove',e=>{
@@ -42,8 +42,8 @@ export class Input {
     const finish=(e:PointerEvent,cancel=false)=>{
       if(e.pointerId!==this.primary.pointer)return;
       if(!cancel&&this.active())e.preventDefault();
-      const tap=this.primary.end(performance.now(),cancel);
-      if(this.active()){if(tap)this.onAction('attack');this.onAction('stopMine');}
+      const touch=this.primaryTouch,x=this.primary.startX,y=this.primary.startY,tap=this.primary.end(performance.now(),cancel);this.primaryTouch=false;
+      if(this.active()){if(tap){if(touch)this.onTap(x,y);else this.onAction('attack');}this.onAction('stopMine');}
     };
     window.addEventListener('pointerup',e=>finish(e));
     window.addEventListener('pointercancel',e=>finish(e,true));
@@ -87,5 +87,6 @@ export class Input {
     if(action)el.addEventListener('click',e=>{if(e.detail===0&&this.active())this.onAction(action);});
   }
   mining(){const now=performance.now();return this.primary.held(now)||this.mineButton.held(now);}
-  clear(){this.keys.clear();this.primary.reset();this.mineButton.reset();this.lookX=this.lookY=0;if(document.pointerLockElement)document.exitPointerLock?.();}
+  touchMiningPoint(){return this.primaryTouch&&this.primary.mode==='mine'?[this.primary.startX,this.primary.startY] as const:null;}
+  clear(){this.primaryTouch=false;this.keys.clear();this.primary.reset();this.mineButton.reset();this.lookX=this.lookY=0;if(document.pointerLockElement)document.exitPointerLock?.();}
 }
