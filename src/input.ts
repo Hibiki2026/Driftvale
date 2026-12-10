@@ -81,9 +81,17 @@ export class Input {
   }
   noNativeTouch(el:HTMLElement){const prevent=(e:Event)=>{if(this.active()&&e.cancelable)e.preventDefault();};el.addEventListener('touchstart',prevent,{passive:false});el.addEventListener('touchmove',prevent,{passive:false});el.addEventListener('contextmenu',prevent);}
   hold(el:HTMLElement,key:string,action?:string){
-    this.noNativeTouch(el);
-    el.addEventListener('pointerdown',e=>{if(!this.active()||e.button!==0)return;e.preventDefault();this.keys.add(key);if(action)this.onAction(action);try{el.setPointerCapture(e.pointerId);}catch{}});
-    const release=()=>this.keys.delete(key);el.addEventListener('pointerup',release);el.addEventListener('pointercancel',release);el.addEventListener('lostpointercapture',release);
+    let pointer=-1,touch=-1;
+    const begin=()=>{if(!this.active()||this.keys.has(key))return;this.keys.add(key);if(action)this.onAction(action);};
+    const finish=()=>{pointer=-1;touch=-1;this.keys.delete(key);};
+    el.addEventListener('pointerdown',e=>{if(!this.active()||e.button!==0||pointer>=0)return;e.preventDefault();pointer=e.pointerId;begin();try{el.setPointerCapture(e.pointerId);}catch{}});
+    const release=(e:PointerEvent)=>{if(e.pointerId===pointer)finish();};
+    window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);el.addEventListener('lostpointercapture',release);
+    el.addEventListener('touchstart',e=>{if(!this.active())return;if(e.cancelable)e.preventDefault();if(touch<0&&e.changedTouches.length){touch=e.changedTouches[0].identifier;begin();}},{passive:false});
+    const touchEnd=(e:TouchEvent)=>{for(let i=0;i<e.changedTouches.length;i++)if(e.changedTouches[i].identifier===touch){if(e.cancelable)e.preventDefault();finish();break;}};
+    el.addEventListener('touchend',touchEnd,{passive:false});el.addEventListener('touchcancel',touchEnd,{passive:false});
+    el.addEventListener('contextmenu',e=>e.preventDefault());
+    window.addEventListener('blur',finish);document.addEventListener('visibilitychange',()=>{if(document.hidden)finish();});
     if(action)el.addEventListener('click',e=>{if(e.detail===0&&this.active())this.onAction(action);});
   }
   mining(){const now=performance.now();return this.primary.held(now)||this.mineButton.held(now);}

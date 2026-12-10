@@ -30,3 +30,17 @@ await st.save(legacyId,{id:legacyId,name:'以前のワールド',seed:1,mode:'su
 await st.save(secondId,{id:secondId,name:'建築用',seed:2,mode:'creative',updatedAt:1700000001000},editsB,new Set(editsB.keys()));
 await st.save(thirdId,{id:thirdId,name:'探索',seed:3,mode:'survival',updatedAt:1700000002000},new Map(),new Set());
 assert.deepEqual((await st.listWorlds()).map(w=>w.id),[thirdId,secondId,legacyId]);await st.rename(legacyId,'以前の建築');assert.equal((await st.get('meta',legacyId)).name,'以前の建築');assert.deepEqual((await st.get('meta',legacyId)).pack,[{id:3,n:8}]);assert.deepEqual(await st.edits(legacyId),editsA);await st.deleteWorld(secondId);assert.equal((await st.edits(secondId)).size,0);assert.equal(await st.get('meta',secondId),undefined);assert.deepEqual(await st.edits(legacyId),editsA);assert.equal(await st.get('meta','last'),thirdId);await st.deleteWorld(thirdId);assert.equal(await st.get('meta','last'),legacyId);await st.deleteWorld(legacyId);assert.equal((await st.listWorlds()).length,0);assert.equal(await st.get('meta','last'),undefined);st.db.close();delete globalThis.window;console.log('PASS IndexedDB legacy world listing, independent saves, rename, selective chunk deletion and last-world fallback');
+
+import {bodyCollision,liquidContact,advanceMovement} from '../offline/src/movement.js';
+import {isSolid as solidBlock} from '../offline/src/blocks.js';
+const pool=(bank=22,ceiling=false)=>{const get=(x,y,z)=>{x=Math.floor(x);y=Math.floor(y);if(y<=18)return 3;if(x>=2&&y<=bank)return 3;if(ceiling&&x>=1&&y===23)return 3;return y<=21?7:0;};return {get,solid:(x,y,z)=>solidBlock(get(x,y,z)),ready:()=>true};};
+function simulateWater(world,up=false,down=false,dx=0,steps=240,player={x:.5,y:19.02,z:.5,vy:0,ground:false}){let peak=player.y,r;for(let i=0;i<steps;i++){r=advanceMovement(world,player,{dx:dx/60,dz:0,up,down,forward:false,creative:false,ladder:false},1/60,peak);peak=r.peak;assert.ok(!bodyCollision(world,player.x,player.y,player.z),'player penetrated a solid block');}return {player,r};}
+let floating=simulateWater(pool()).player;assert.ok(floating.y>21.25&&floating.y<21.5);assert.equal(liquidContact(pool(),floating).surface,22);
+let shore=simulateWater(pool(),false,false,2.8).player;assert.ok(shore.x>2.5&&shore.y>=22.99,'automatic exit to one-block-high bank');
+let jumping=simulateWater(pool(),true,false,2.8).player;assert.ok(jumping.x>2.5&&jumping.y>=22.99,'swim jump reaches land');
+let diving=simulateWater(pool(),false,true,0,90,{x:.5,y:21.38,z:.5,vy:0,ground:false}).player;assert.ok(diving.y<20&&diving.y>=18.99);
+let high=simulateWater(pool(27),true,false,2.8).player;assert.ok(high.x<2,'tall wall must block movement');
+let roof=simulateWater(pool(22,true),false,false,2.8).player;assert.ok(roof.x<2,'low roof must prevent climbing');
+let dry=simulateWater(pool(),false,false,2.8,90,{x:3.5,y:23,z:.5,vy:0,ground:true}).player;assert.ok(dry.x>6&&Math.abs(dry.y-23)<.01);
+let fall={x:3.5,y:35,z:.5,vy:0,ground:false},peak=35,damageSeen=0;for(let i=0;i<180;i++){const r=advanceMovement(pool(),fall,{dx:0,dz:0,up:false,down:false,forward:false,creative:false,ladder:false},1/60,peak);peak=r.peak;damageSeen+=r.fallDamage;}assert.ok(damageSeen>0&&Math.abs(fall.y-23)<.01);
+console.log('PASS water buoyancy, automatic shore exit, swim jump, dive, ceiling and tall-wall collision, dry walking and fall damage');
